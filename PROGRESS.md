@@ -1,5 +1,13 @@
 # PROGRESS
 
+## Coding decision
+
+I have used Python instead of Go because of my expertise with the language, the time
+crunch (I was caught up with something till Friday noon), and Python's very good
+libraries and environment.
+
+However, I can do the same in Go. Language is not an issue.
+
 ## Decisions and why
 
 **Both files go into one table, with one row per amount.** The assignment asks for a
@@ -13,19 +21,23 @@ the summary totals are added up in the same pass. That way the summary is ready 
 moment ingestion finishes. To make sure the running totals are right, I compare them
 with a SQL `GROUP BY` at the end.
 
-This summary is logged as print, in the CSV, summary is calculated by the SQL. I didn't feel the need to add complexity to build summary just from running totals. Though, it serves as a good check in logs.
+This running summary is only printed in the logs. In the Excel report, the summary is
+calculated with SQL. I didn't feel the need to add complexity to build the report's
+summary from the running totals, though they serve as a good check in the logs.
 
 **The configs are loaded into the database once, and mapping reads them from there.**
 `load-configs` loads the two config CSVs into the config tables. After that, `ingest`
 maps every row using the rules in those tables and never opens the CSVs again. That
 makes every mapping fix a data change in `MAPPING_FIXES.sql`, with no code change needed.
 
-To completely rerun the entire pipelines or undo our fixes, we just need to reload configs before ingest steps.
+To rerun the entire pipeline or undo the fixes, we just need to reload the configs
+before the ingest step.
 
 **Raw values are stored as they appear in the file.** Matching needs normalised text
 (spaces become `_`, everything uppercase), but that only happens in memory. Each row
 keeps its file name and line number, so any number in the DB can be checked against
-the input file directly. I did this to just have consistency between excel (Data source) and our Schema
+the input file directly. I did this to keep the data consistent between the source
+files and our schema.
 
 **The payments `total` row is always kept, even when it is zero.** Some payments lines
 have every amount at zero. Without the `total` row they would vanish from the DB
@@ -34,14 +46,14 @@ entirely. It also lets me check that every line's components add up to its total
 **Zero-amount settlement lines are kept.** 47 settlement lines have an amount of 0.00.
 A settlement line has only one amount, so skipping it would drop the line altogether.
 
-**Dates are converted to UTC to maintain standard consistency** The payments file mixes full and short month names
+**Dates are converted to UTC so both files use the same standard.** The payments file mixes full and short month names
 ("July" and "Aug"), so both are accepted, and the `GMT+9` offset is read from each
 value rather than assumed.
 
 **When two rules match equally, the first one in the config wins.** The payments config
 has duplicate rules. Instead of failing, I pick the lower config line and print an
-AMBIGUOUS_RULE warning, so the duplicate is visible and can be fixed.  
-Ultimately any inconsistency leading from this "choice" can be simply fixed in Step-4 & 5
+AMBIGUOUS_RULE warning, so the duplicate is visible and can be fixed. Any inconsistency
+that comes from this choice shows up in the report and is fixed in steps 4 and 5.
 
 **Reconciliation only looks at whether a `record_ref` is in both files.** That is how
 the brief defines it.
@@ -54,7 +66,8 @@ stay at 0.
 
 I added two columns for **unreconciled payments** and **settlements**. They show that
 what's left is unreconciled money rather than a mapping error.
-I know these additional columns are not part of Output requirement. However, I took liberty to present it because it paints a more **complete Picture**.
+I know these additional columns are not part of the output requirement. However, I took
+the liberty of adding them because they paint a more **complete picture**.
 
 **Fixes go into the config, not the code.** Every defect was traced to a specific config
 row and fixed with SQL in `MAPPING_FIXES.sql`.
@@ -69,7 +82,10 @@ row and fixed with SQL in `MAPPING_FIXES.sql`.
 
 ## Step 5: mapping fixes
 
-One constant in Reaching a fix - I have tried to arrive a change in config to capture the miss either in Payment_config or Settlement_config and very rarely Both. I found either the scope of mapping variable was either **too narrow** (FIX - go broader), or it was just **missing** (I added it) or they are **plain wrong** ( for which i matched them with other config)
+In every fix, I changed either the payments or the settlement config, and only rarely
+both. Each defect was one of three kinds: the rule was **too narrow** (fix: make it
+broader), the mapping was **missing** (I added it), or it was **plain wrong** (I matched
+it to the other config).
 
 | Fix | Config row | Was | Now | Why |
 |---|---|---|---|---|
@@ -108,7 +124,8 @@ Smaller items:
   line 111 and gets a different `record_ref` from its `total` row. No amount is
   affected. A new rule `TRANSFER / any / other` would fix it. 
 
-  I haven't inserted Rule for Transfer, but it can be added. I wasn't sure i should handle it without consulting.
+  I haven't inserted a rule for Transfer, but it can be added. I wasn't sure I should
+  handle it without consulting.
 
 - **Some config rows are wrong** but no row in this data uses them, so they don't change any
   number: payments line 72 (a duplicate of 71), and settlement lines 124 (empty

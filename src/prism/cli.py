@@ -11,6 +11,7 @@ from prism.mapping.mapper import Mapper
 from prism.mapping.rules import read_rules
 from prism.mapping.summary import Summary
 from prism.reconcile.reconcile import reconcile
+from prism.report.report import write_report
 
 
 def ingest(conn, payments_path, settlements_path):
@@ -45,6 +46,8 @@ def main():
     ing.add_argument("--payments", required=True)
     ing.add_argument("--settlements", required=True)
     sub.add_parser("reconcile")
+    rep = sub.add_parser("report")
+    rep.add_argument("--out", default="reports/report.xlsx")
     args = parser.parse_args()
 
     with db.connect() as conn:
@@ -52,8 +55,10 @@ def main():
             load_configs(conn, args.payment_config, args.settlement_config)
         elif args.command == "ingest":
             ingest(conn, args.payments, args.settlements)
-        else:
+        elif args.command == "reconcile":
             reconcile(conn)
+        else:
+            write_report(conn, args.out)
 
 
 if __name__ == "__main__":

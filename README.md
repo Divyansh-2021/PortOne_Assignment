@@ -8,16 +8,27 @@ py -3.12 -m venv .venv
 # set DATABASE_URL in the environment or in .env
 
 psql "$DATABASE_URL" -f sql/schema.sql
+
+# before fixes (original configs)
 python -m prism.cli load-configs --payment-config data/amazon_payment_configs_au_old.csv \
                                  --settlement-config data/amazon_settlement_configs_au.csv
 python -m prism.cli ingest --payments data/amazon_payments_data.csv \
                            --settlements data/amazon_settlements_data.txt
 python -m prism.cli reconcile
 python -m prism.cli report --out reports/report_before.xlsx
+
+# after fixes
 psql "$DATABASE_URL" -f MAPPING_FIXES.sql
-# re-run ingest, reconcile, report for the after-fix report
+python -m prism.cli ingest --payments data/amazon_payments_data.csv \
+                           --settlements data/amazon_settlements_data.txt
+python -m prism.cli reconcile
+python -m prism.cli report --out reports/Report_afterFix12345.xlsx
+
 python -m pytest
 ```
+
+`load-configs` resets the rules to the original CSVs (undoing the fixes) and empties
+`amazon_transactions`, so always run `ingest` and `reconcile` after it.
 
 ## Schema
 

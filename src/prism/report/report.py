@@ -81,16 +81,6 @@ def write_summary(ws, cur):
 
     def total(source, fields, i):   # i = 0: all rows, 1: unreconciled rows
         return sum(totals.get((source, f), (0, 0))[i] for f in fields)
-    cur.execute(f"""
-        SELECT SUM(amount) FILTER (WHERE source = 'payment' AND {NET['payment']}),
-               SUM(amount) FILTER (WHERE source = 'settlement'),
-               COALESCE(SUM(amount) FILTER (WHERE source = 'payment' AND {NET['payment']}
-                                            AND r.status <> 'reconciled'), 0),
-               COALESCE(SUM(amount) FILTER (WHERE source = 'settlement'
-                                            AND r.status <> 'reconciled'), 0)
-        FROM amazon_transactions t LEFT JOIN reconciliation r USING (record_ref)
-        WHERE row_kind = 'detail'""")
-    net = cur.fetchone()
 
     def line(label, fields, bold=False):
         p, s = total("payment", fields, 0), total("settlement", fields, 0)
@@ -99,27 +89,16 @@ def write_summary(ws, cur):
         if bold:
             cells = [cell(ws, v, bold=True) for v in cells]
         ws.append(cells)
-        return [p, s, pu, su]
 
     ws.append(["", "", "Payments", "Settlements", "Payments - Settlements",
                "Payments (Unreconciled)", "Settlements (Unreconciled)"])
     ws.append([])
-    on_summary = [0, 0, 0, 0]
     for section, lines in SECTIONS:
-        fields = [f for _, f in lines if f]
-        subtotal = line(section, fields, bold=True)
-        on_summary = [a + b for a, b in zip(on_summary, subtotal)]
+        line(section, [f for _, f in lines if f], bold=True)   # section subtotal
         for label, field in lines:
             line(label, [field])
         ws.append([])
-    paid = line("Paid To Amazon", [PAID_TO_AMAZON], bold=True)
-    on_summary = [a + b for a, b in zip(on_summary, paid)]
-    ws.append([])
-    # Check rows: what the lines above don't cover, and the net of all records.
-    rest = [n - o for n, o in zip(net, on_summary)]
-    ws.append(["", "Not on Summary (unmapped or no Summary line)",
-               rest[0], rest[1], rest[0] - rest[1], rest[2], rest[3]])
-    ws.append(["", "Net of all records", net[0], net[1], net[0] - net[1], net[2], net[3]])
+    line("Paid To Amazon", [PAID_TO_AMAZON], bold=True)
 
 
 def write_consolidated(ws, cur):

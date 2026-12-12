@@ -158,6 +158,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+md/
 
 # Conda environments
 conda-meta/
@@ -221,3 +222,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Input data files (kept locally, not committed)
+/data/

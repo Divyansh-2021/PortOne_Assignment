@@ -10,6 +10,7 @@ from prism.ingestion.settlements import parse_settlements
 from prism.mapping.mapper import Mapper
 from prism.mapping.rules import read_rules
 from prism.mapping.summary import Summary
+from prism.reconcile.reconcile import reconcile
 
 
 def ingest(conn, payments_path, settlements_path):
@@ -43,13 +44,16 @@ def main():
     ing = sub.add_parser("ingest")
     ing.add_argument("--payments", required=True)
     ing.add_argument("--settlements", required=True)
+    sub.add_parser("reconcile")
     args = parser.parse_args()
 
     with db.connect() as conn:
         if args.command == "load-configs":
             load_configs(conn, args.payment_config, args.settlement_config)
-        else:
+        elif args.command == "ingest":
             ingest(conn, args.payments, args.settlements)
+        else:
+            reconcile(conn)
 
 
 if __name__ == "__main__":

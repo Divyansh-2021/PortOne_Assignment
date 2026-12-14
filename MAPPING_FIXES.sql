@@ -13,7 +13,7 @@ SET to_summary_field_when_positive_amount = 'sales_product_charges',
     to_summary_field_when_negative_amount = 'sales_product_charges'
 WHERE config_line IN (63, 95, 118);
 
-DELETE FROM payment_mapping_config WHERE config_line = 5;
+DELETE FROM payment_mapping_config WHERE config_line = 5; --It was a duplicate
 
 -- Fix 3: gift wrap. Payments line 70 gift_wrap_credits: sales_gift_wrap_credits (no Summary line) -> sales_other
 -- (as settlement 66 GiftWrap). Settlement line 61 GiftWrapTax: sales_other -> sales_product_charges (tax, as fix 2).
